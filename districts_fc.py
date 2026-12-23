@@ -7,18 +7,28 @@ VARS = "temperature_2m,precipitation,snowfall,cloud_cover"
 BATCH = 20
 
 def get(params):
-    for _ in range(4):
+    errors = waits = 0
+    while errors < 4 and waits < 3:
         try:
-            r = requests.get(URL, params=params, timeout=(10, 40))
+            r = requests.get(URL, params=params, timeout=(10, 90))
             if r.ok:
                 j = r.json()
                 return j if isinstance(j, list) else [j]
             print(r.status_code, r.text[:150], flush=True)
-            if r.status_code == 429 and ("ourly" in r.text or "aily" in r.text):
-                raise SystemExit("Лимит тугаган")
+            if r.status_code == 429 and "aily" in r.text:
+                raise SystemExit("Кунлик лимит тугаган")
+            if r.status_code == 429 and "ourly" in r.text:
+                waits += 1
+                sec = 3660 - int(time.time()) % 3600  # кейинги соат + 1 дақиқа
+                print("Соатлик лимит,", sec // 60, "дақиқа кутилади", flush=True)
+                time.sleep(sec)
+                continue
+            errors += 1
             time.sleep(65 if r.status_code == 429 else 5)
         except requests.RequestException as e:
+            errors += 1
             print(e, flush=True)
+            time.sleep(5)
     raise SystemExit("Маълумот олинмади")
 
 def main():
