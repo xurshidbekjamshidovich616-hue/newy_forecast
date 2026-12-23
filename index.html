@@ -12,7 +12,7 @@ canvas{width:100%;border-radius:12px}div{display:flex;gap:6px;margin:8px 0}selec
 </main><script>
 const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');
 let geo,data,names=[],cur=0,t0=performance.now(),rec=null,cam=null,from=null,seen=-1,plan={};
-const MOVE=2.4,SHOW=8,PAGE=4,PER=2; // o‘tish va ko‘rsatish vaqti (soniya)
+const MOVE=2.4,SHOW=8; // o‘tish va ko‘rsatish vaqti (soniya)
 const K=Math.cos(41*Math.PI/180);
 const text=(t,px,py,s,col='#f4ead2',w=700)=>{x.font=`${w} ${s}px system-ui,sans-serif`;x.fillStyle=col;x.textAlign='center';x.fillText(t,px,py)};
 const L={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'x',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'’',ы:'i',ь:'',э:'e',ю:'yu',я:'ya',ў:'o‘',қ:'q',ғ:'g‘',ҳ:'h'};
@@ -84,16 +84,22 @@ function mini(r,px,py,t){
   text(`Yog‘in ${v.pp}% · ${v.mm} mm`,px,u+97,17,'#8fd4ff');
   text(`Qor ${v.sp}% · ${v.cm} sm`,px,u+118,17,'#e8eefc');
 }
-// informatsion katta kartochka
-function big(r,px,py,a,t){
-  const v=r.days[$('day').value],u=py-260+(1-a)*30;
-  x.save();x.globalAlpha=a;box(px-515,u,1030,520,34,'#122348');
-  fit(latin(r.name),px,u+80,66,960,'#fff');
-  icon(v,px-260,u+228,285,t);
-  text(`${v.tx}°`,px+200,u+265,180,'#fff',800);text(`kechasi ${v.tn}°`,px+200,u+340,52,'#9fc4ff');
-  text(`Yog‘in ${v.pp}% · ${v.mm} mm`,px,u+435,54,'#8fd4ff');
-  text(`Qor ${v.sp}% · ${v.cm} sm`,px,u+495,50,'#e8eefc');
-  x.restore();
+// informatsion: 2 ustun, barcha tumanlar bitta ekranda
+function board(region,t,sec){
+  const a=list(region),rows=Math.ceil(a.length/2),step=Math.min(180,1075/rows),h=step-6,k=Math.min(1,h/122);
+  const top=170+(1075-step*rows)/2;
+  a.forEach((r,i)=>{
+    const v=r.days[$('day').value],lone=i===a.length-1&&a.length%2;
+    x.save();x.globalAlpha=clamp((t-i*.04)*3);
+    x.translate(lone?540:273+(i%2)*534,top+step*Math.floor(i/2)+step/2);
+    box(-264,-h/2,528,h,14,'#122348');x.scale(k,k);
+    icon(v,-207,0,104,sec);
+    fit(latin(r.name),56,-25,34,390,'#fff');
+    text(`${v.tx}°`,-92,27,50,'#fff',800);text(`${v.tn}°`,-13,27,31,'#9fc4ff');
+    text(`Yog‘in ${v.pp}% · ${v.mm} mm`,139,11,24,'#8fd4ff');
+    text(`Qor ${v.sp}% · ${v.cm} sm`,139,42,24,'#e8eefc');
+    x.restore();
+  });
 }
 // barcha tumanlarni joylashtirish: nuqtasi aniq, kartochkasi ustma-ust tushmaydi
 function layout(region){
@@ -110,8 +116,7 @@ function layout(region){
   return a;
 }
 const isMap=()=>rec?rec.map:$('mode').value==='map';
-const pages=n=>Math.ceil(list(n).length/PER);
-const dur=(n,map)=>map?MOVE+SHOW:PAGE*pages(n);
+const dur=(n,map)=>map?MOVE+SHOW:SHOW;
 const ease=e=>e<.5?4*e*e*e:1-Math.pow(-2*e+2,3)/2;
 const clamp=v=>Math.min(1,Math.max(0,v));
 function frame(now){
@@ -136,8 +141,7 @@ function frame(now){
       x.restore();
     }
   }else{
-    const n=Math.floor(t/PAGE)%pages(region),w=t%PAGE,part=list(region).slice(n*PER,n*PER+PER);
-    part.forEach((r,i)=>big(r,540,part.length===1?710:440+i*540,Math.min(clamp((w-i*.15)*2),clamp((PAGE-w)*3)),sec));
+    board(region,t,sec);
   }
   x.fillStyle='#070d1cee';x.fillRect(0,0,1080,165);x.fillRect(0,1250,1080,100);
   const title={'Toshkent sh.':'Toshkent shahri','Toshkent v.':'Toshkent viloyati'}[region]||latin(region);
