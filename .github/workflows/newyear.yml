@@ -1,1 +1,29 @@
-not
+name: Yangi yil prognozi
+
+on:
+  schedule:
+    - cron: "10 0 * * *"   # Тошкент 05:10
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python -u newyear.py
+      - run: python -u districts_fc.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add newyear.csv newyear_history.csv districts_fc.json
+          git diff --cached --quiet || git commit -m "Yangi yil prognozi yangilandi"
+          git pull --rebase
+          git push
