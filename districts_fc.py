@@ -1,67 +1,68 @@
-"""Туманлар бўйича 31.12 ва 01.01 ансамбль прогнози → districts_fc.json"""
+"""Туманлар бўйича 31.12 ва 01.01 прогнози (3 модель медианаси, енгил сўров) → districts_fc.json"""
 import datetime, json, statistics as st, time
 import requests
-from newyear import URL, MODELS, DAYS, members
+from newyear import DAYS
 
-VARS = "temperature_2m,precipitation,snowfall,cloud_cover"
-BATCH = 20
+URL = "https://api.open-meteo.com/v1/forecast"
+MODELS = ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"]
+VARS = ["temperature_2m_max", "temperature_2m_min", "precipitation_sum", "snowfall_sum", "cloud_cover_mean"]
+BATCH = 50
 
 def get(params):
-    errors = waits = 0
-    while errors < 4 and waits < 3:
+    for n in range(5):
         try:
-            r = requests.get(URL, params=params, timeout=(10, 90))
+            r = requests.get(URL, params=params, timeout=(10, 60))
             if r.ok:
                 j = r.json()
                 return j if isinstance(j, list) else [j]
             print(r.status_code, r.text[:150], flush=True)
-            if r.status_code == 429 and "aily" in r.text:
-                raise SystemExit("Кунлик лимит тугаган")
-            if r.status_code == 429 and "ourly" in r.text:
-                waits += 1
-                sec = 3660 - int(time.time()) % 3600  # кейинги соат + 1 дақиқа
-                print("Соатлик лимит,", sec // 60, "дақиқа кутилади", flush=True)
-                time.sleep(sec)
-                continue
-            errors += 1
-            time.sleep(65 if r.status_code == 429 else 5)
+            if r.status_code == 429 and ("aily" in r.text or "ourly" in r.text):
+                raise SystemExit("Лимит тугаган, кейинроқ ишга туширинг")
+            time.sleep(65 if r.status_code == 429 else 10)
         except requests.RequestException as e:
-            errors += 1
             print(e, flush=True)
-            time.sleep(5)
+            time.sleep(10)
     raise SystemExit("Маълумот олинмади")
+
+def values(daily, var, i):
+    """Шу кун учун моделлар қийматлари (бўшлари ташлаб кетилади)."""
+    return [daily[k][i] for m in MODELS if (k := f"{var}_{m}") in daily and daily[k][i] is not None]
 
 def main():
     with open("districts.json", encoding="utf-8-sig") as f:
         ds = [x["properties"] for x in json.load(f)["features"]]
-    acc = [{d: [] for d in DAYS} for _ in ds]
-    for model in MODELS:
-        for i in range(0, len(ds), BATCH):
-            p = ds[i:i + BATCH]
-            res = get({"latitude": ",".join(str(x["lat"]) for x in p),
-                       "longitude": ",".join(str(x["lon"]) for x in p),
-                       "models": model, "hourly": VARS,
-                       "timezone": "Asia/Tashkent", "forecast_days": 14})
-            for k, loc in enumerate(res):
-                for day in DAYS:
-                    t, pr, sn, cl = (members(loc["hourly"], v, day) for v in VARS.split(","))
-                    if t and pr and sn and cl:
-                        acc[i + k][day].append((
-                            st.median(map(max, t)), st.median(map(min, t)),
-                            sum(sum(r) >= 1 for r in pr) / len(pr), st.median(map(sum, pr)),
-                            sum(sum(r) >= 0.5 for r in sn) / len(sn), st.median(map(sum, sn)),
-                            st.median(sum(r) / 24 for r in cl)))
-            print(model, min(i + BATCH, len(ds)), "/", len(ds), flush=True)
-            time.sleep(10)
+    days = [str(d) for d in DAYS]
     out = []
-    for props, days in zip(ds, acc):
-        row = {"name": props["name"], "region": props["region"], "lat": props["lat"], "lon": props["lon"], "days": {}}
-        for day, a in days.items():
-            if a:
-                tx, tn, pp, mm, sp, cm, cl = (st.mean(c) for c in zip(*a))
-                row["days"][day] = {"tx": round(tx), "tn": round(tn), "pp": round(pp * 100),
-                                    "mm": round(mm, 1), "sp": round(sp * 100), "cm": round(cm, 1), "cl": round(cl)}
-        out.append(row)
+    for i in range(0, len(ds), BATCH):
+        p = ds[i:i + BATCH]
+        base = {"latitude": ",".join(str(x["lat"]) for x in p),
+                "longitude": ",".join(str(x["lon"]) for x in p),
+                "timezone": "Asia/Tashkent", "forecast_days": 16}
+        main_res = get({**base, "daily": ",".join(VARS), "models": ",".join(MODELS)})
+        prob_res = get({**base, "daily": "precipitation_probability_max"})
+        for props, a, b in zip(p, main_res, prob_res):
+            row = {k: props[k] for k in ("name", "region", "lat", "lon")}
+            row["days"] = {}
+            for day in days:
+                if day not in a["daily"]["time"]:
+                    continue
+                n = a["daily"]["time"].index(day)
+                tx, tn, mm, cm, cl = (values(a["daily"], v, n) for v in VARS)
+                if not (tx and tn and mm):
+                    continue
+                prob = b["daily"]["precipitation_probability_max"][b["daily"]["time"].index(day)]
+                if prob is None:
+                    prob = 100 * sum(v >= 1 for v in mm) / len(mm)
+                row["days"][day] = {
+                    "tx": round(st.median(tx)), "tn": round(st.median(tn)),
+                    "pp": round(prob), "mm": round(st.median(mm), 1),
+                    # қор эҳтимоли: қор кўрсатган моделлар улуши (тахминий)
+                    "sp": round(100 * sum(v >= 0.1 for v in cm) / len(cm)) if cm else 0,
+                    "cm": round(st.median(cm), 1) if cm else 0,
+                    "cl": round(st.median(cl)) if cl else 0}
+            out.append(row)
+        print(min(i + BATCH, len(ds)), "/", len(ds), flush=True)
+        time.sleep(5)
     if not any(r["days"] for r in out):
         raise SystemExit("Бўш натижа")
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5))).date()
