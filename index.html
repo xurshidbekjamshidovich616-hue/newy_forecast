@@ -144,11 +144,11 @@ function frame(now){
     board(region,t,sec);
   }
   x.fillStyle='#070d1cd9';x.fillRect(0,0,1080,165);x.fillRect(0,1250,1080,100);
-  garland(sec);fir(70,155,100);fir(1010,155,100);
+  garland(sec);fir(1010,155,100);
   const title={'Toshkent sh.':'Toshkent shahri','Toshkent v.':'Toshkent viloyati'}[region]||latin(region);
-  fit(title,540,92,58,800,'#f4ead2');text($('day').selectedOptions[0].text+' · Yangi yil prognozi',540,139,30,'#dbe7ff');
+  fit(title,560,92,58,700,'#f4ead2');text($('day').selectedOptions[0].text+' · Yangi yil prognozi',560,139,30,'#dbe7ff');
   brand();
-  text(`${data.date<'2026-12-29'?'Dastlabki · ':''}${data.date.split('-').reverse().join('.')} · ECMWF, GFS, ICON`,760,1312,23,'#9fabc6',500);
+  text(`${data.date<'2026-12-29'?'Dastlabki · ':''}${data.date.split('-').reverse().join('.')} · ECMWF, GFS, ICON`,540,1312,23,'#9fabc6',500);
   if(t>dur(region,map)){
     if(rec&&(!rec.all||cur===names.length-1)){rec.r.stop();rec=null}
     else cur=(cur+1)%names.length;
@@ -181,21 +181,27 @@ function garland(t){
     glow(px,py,14,`rgba(${c},${a*.55})`,`rgba(${c},0)`);x.fillStyle=`rgba(${c},${a})`;x.beginPath();x.arc(px,py,4.5,0,7);x.fill();
   }
 }
-function brand(){
-  const ok=logo.complete&&logo.naturalWidth;
-  if(ok){const k=Math.min(72/logo.naturalWidth,72/logo.naturalHeight),w=logo.naturalWidth*k,h=logo.naturalHeight*k;x.drawImage(logo,40+(72-w)/2,1300-h/2,w,h)}
-  text('@kuzatuv_meteo',ok?250:220,1312,30,'#dbe7ff',800);
+function brand(){ // viloyat nomi yonida: katta logo, tagida kanal nomi
+  const W=150,H=112,ok=logo.complete&&logo.naturalWidth;
+  if(ok){const k=Math.min(W/logo.naturalWidth,H/logo.naturalHeight),w=logo.naturalWidth*k,h=logo.naturalHeight*k;x.drawImage(logo,105-w/2,86-h/2,w,h)}
+  fit('@kuzatuv_meteo',105,ok?162:100,23,190,'#fff');
 }
 function dot(px,py,r){x.beginPath();x.arc(px,py,r,0,7);x.fill()}
 const msg=m=>$('msg').textContent=m;
+const bad=new Set(); // ishlamagan formatlar
+// avval yuqori sifatli MP4 (H.264), bo‘lmasa keyingisi
+const TYPES=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1.4d0028','video/mp4;codecs=avc1.42e028','video/mp4','video/webm'];
+function lock(v){for(const id of ['one','all','reg','day','mode'])$(id).disabled=v}
 function record(all){
   if(rec)return;
-  const types=['video/mp4','video/webm'];
-  const type=window.MediaRecorder&&c.captureStream&&types.find(t=>MediaRecorder.isTypeSupported(t));
+  if(typeof geo==='undefined'||!geo){msg('Ma’lumot hali yuklanmagan.');return}
+  const type=window.MediaRecorder&&c.captureStream&&TYPES.find(t=>!bad.has(t)&&MediaRecorder.isTypeSupported(t));
   if(!type){msg('Bu brauzer video yoza olmaydi. Sahifani Chrome yoki Safari’da oching.');return}
-  const r=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:6e6}),parts=[];
+  let r;const parts=[];
+  try{r=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:12e6})}
+  catch(e){bad.add(type);return record(all)}
   if(all)cur=0;
-  $('out').hidden=true;$('one').disabled=$('all').disabled=$('reg').disabled=$('day').disabled=$('mode').disabled=true;
+  $('out').hidden=true;lock(true);
   const map=$('mode').value==='map',total=(all?names:[names[cur]]).reduce((s,n)=>s+dur(n,map),0);
   seen=-1;
   let left=Math.ceil(total);
@@ -203,7 +209,8 @@ function record(all){
   tick();const timer=setInterval(tick,1000);
   r.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
   r.onstop=()=>{
-    clearInterval(timer);$('one').disabled=$('all').disabled=$('reg').disabled=$('day').disabled=$('mode').disabled=false;
+    clearInterval(timer);lock(false);rec=null;
+    if(parts.reduce((n,b)=>n+b.size,0)<20000){bad.add(type);msg('Bu formatda video yozilmadi. Tugmani yana bir bor bosing, boshqa format sinab ko‘riladi.');return}
     const name=`tumanlar_${map?'xarita':'info'}_${all?'hammasi':'viloyat'}_${$('day').value}.${type.includes('mp4')?'mp4':'webm'}`;
     const file=new File(parts,name,{type});
     if($('dl').href)URL.revokeObjectURL($('dl').href);
@@ -212,7 +219,9 @@ function record(all){
     $('share').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
     $('out').hidden=false;msg('Video tayyor. Yuqoridagi tugma orqali saqlang.');
   };
-  rec={r,all,map};t0=performance.now();r.start(1000);
+  r.onerror=e=>{bad.add(type);msg('Yozishda xato: '+(e.error?.name||''));if(r.state!=='inactive')r.stop()};
+  try{r.start(1000)}catch(e){clearInterval(timer);lock(false);bad.add(type);msg('Yozish boshlanmadi. Tugmani yana bosing.');return}
+  rec={r,all,map};t0=performance.now();
 }
 const replan=()=>{plan=names.map(layout);t0=performance.now()};
 Promise.all(['districts.json','districts_fc.json'].map(u=>fetch(u,{cache:'no-store'}).then(r=>r.json()))).then(([g,d])=>{
