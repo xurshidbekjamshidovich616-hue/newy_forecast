@@ -85,18 +85,36 @@ function mini(r,px,py,t){
   text(`Qor ${v.sp}% · ${v.cm} sm`,px,u+118,17,'#e8eefc');
 }
 // informatsion: 2 ustun, barcha tumanlar bitta ekranda
+const SHAPE='cut';
+const bl=document.createElement('canvas');bl.width=135;bl.height=169;
+function glass(w,h,sec){
+  const path=()=>{x.beginPath();x.roundRect(-w/2,-h/2,w,h,[48,0,48,0])};
+  x.save();x.shadowColor='rgba(6,20,50,.55)';x.shadowBlur=12;x.shadowOffsetX=3;x.shadowOffsetY=6;path();x.fillStyle='#4a75ad';x.fill();x.restore();
+  x.save();path();x.clip();
+  const m=x.getTransform();x.setTransform(1,0,0,1,0,0);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(bl,0,0,1080,1350);x.setTransform(m);
+  const g=x.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,'rgba(255,255,255,.24)');g.addColorStop(.5,'rgba(255,255,255,.10)');g.addColorStop(1,'rgba(255,255,255,.16)');
+  x.fillStyle=g;x.fillRect(-w/2,-h/2,w,h);x.restore();
+  // qavariq chet: yuqori-chapdan yorug', pastki-o'ngda soya
+  x.save();path();x.clip();
+  const p=sec*.45-(m.e+m.f)*.002+4,dx=Math.cos(p)*w*.3,dy=Math.sin(p)*h/2;
+  const e=x.createLinearGradient(-dx,-dy,dx,dy);
+  e.addColorStop(0,'rgba(255,255,255,.85)');e.addColorStop(.45,'rgba(255,255,255,.12)');e.addColorStop(.55,'rgba(10,30,70,.08)');e.addColorStop(1,'rgba(10,30,70,.6)');
+  x.strokeStyle=e;path();x.lineWidth=18;x.globalAlpha*=.45;x.stroke();x.lineWidth=9;x.globalAlpha/=.45;x.stroke();
+  x.restore();
+}
 function board(region,t,sec){
+  const bx=bl.getContext('2d');bx.imageSmoothingQuality='high';bx.filter='blur(3px)';bx.drawImage(c,0,0,135,169);bx.filter='none';
   const a=list(region),rows=Math.ceil(a.length/2),step=Math.min(180,1075/rows),h=step-6,k=Math.min(1,h/122);
   const top=170+(1075-step*rows)/2;
   a.forEach((r,i)=>{
     const v=r.days[$('day').value],lone=i===a.length-1&&a.length%2;
     x.save();x.globalAlpha=clamp((t-i*.04)*3);
     x.translate(lone?540:273+(i%2)*534,top+step*Math.floor(i/2)+step/2);
-    box(-264,-h/2,528,h,14,'#122348');x.scale(k,k);
+    glass(528,h,sec);x.scale(k,k);
     icon(v,-207,0,104,sec);
     fit(latin(r.name),56,-25,34,390,'#fff');
-    text(`${v.tx}°`,-92,27,50,'#fff',800);text(`${v.tn}°`,-13,27,31,'#9fc4ff');
-    text(`Yog‘in ${v.pp}% · ${v.mm} mm`,139,11,24,'#8fd4ff');
+    text(`${v.tx}°`,-92,27,50,'#fff',800);text(`${v.tn}°`,-13,27,31,'#d6e7ff');
+    text(`Yog‘in ${v.pp}% · ${v.mm} mm`,139,11,24,'#cdefff');
     text(`Qor ${v.sp}% · ${v.cm} sm`,139,42,24,'#e8eefc');
     x.restore();
   });
@@ -145,9 +163,9 @@ function frame(now){
       x.restore();
     }
   }else{
-    board(region,t,sec);
+    flakes(sec);board(region,t,sec);
   }
-  x.fillStyle='#070d1cd9';x.fillRect(0,0,1080,165);x.fillRect(0,1250,1080,100);
+  x.fillStyle='#142d5ab8';x.fillRect(0,0,1080,165);x.fillRect(0,1250,1080,100);
   garland(sec);fir(1010,155,100);
   const title={'Toshkent sh.':'Toshkent shahri','Toshkent v.':'Toshkent viloyati'}[region]||latin(region);
   fit(title,560,92,58,700,'#f4ead2');text($('day').selectedOptions[0].text+' · Yangi yil prognozi',560,139,30,'#dbe7ff');
@@ -164,12 +182,19 @@ function live(now){if(!offline)frame(now);requestAnimationFrame(live)}
 // yangi yil bezagi
 const logo=new Image();logo.src='logo.png'; // shu papkaga logo.png qo‘ying
 function backdrop(t){
-  const g=x.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#06102a');g.addColorStop(.55,'#0d1f47');g.addColorStop(1,'#08132e');
+  const g=x.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#2b528e');g.addColorStop(.55,'#4a7dbb');g.addColorStop(1,'#335f9c');
   x.fillStyle=g;x.fillRect(0,0,1080,1350);
   for(let i=0;i<90;i++){ // mayin qor
     const z=.3+rnd(i+200)*.7,px=rnd(i+300)*1080+Math.sin(t*.7+i)*16*z,py=(rnd(i+400)*1350+t*(14+z*30))%1350;
     x.fillStyle=`rgba(225,237,255,${.12+z*.3})`;x.beginPath();x.arc(px,py,1+z*2.6,0,7);x.fill();
   }
+}
+function flakes(t){
+  x.save();x.lineCap='round';
+  for(let i=0;i<46;i++){const z=.3+rnd(i+600)*.7,r=8+z*16,px=rnd(i+700)*1080+Math.sin(t*.6+i)*22,py=(rnd(i+800)*1350+t*(18+z*34))%1350;
+    x.strokeStyle=`rgba(255,255,255,${.18+z*.32})`;x.lineWidth=1.5+z*1.5;x.beginPath();
+    for(let k=0;k<3;k++){const a=k*Math.PI/3+t*.3+i;x.moveTo(px-r*Math.cos(a),py-r*Math.sin(a));x.lineTo(px+r*Math.cos(a),py+r*Math.sin(a))}x.stroke()}
+  x.restore();
 }
 function fir(px,py,h){
   x.fillStyle='#1d5a4c';
