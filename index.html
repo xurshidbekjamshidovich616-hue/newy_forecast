@@ -9,7 +9,7 @@ canvas{width:100%;border-radius:12px}div{display:flex;gap:6px;margin:8px 0}selec
 <div><button id="one">⬇ Viloyat videosi</button><button id="all">⬇ Hammasi</button></div>
 <div id="out" hidden><button id="share">📤 Ulashish</button><a id="dl">💾 Videoni saqlash</a></div>
 <p id="msg"></p>
-</main><script>
+</main><script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');
 let geo,data,names=[],cur=0,t0=performance.now(),rec=null,cam=null,from=null,seen=-1,plan={};
 const MOVE=2.4,SHOW=8; // o‘tish va ko‘rsatish vaqti (soniya)
@@ -123,7 +123,7 @@ function frame(now){
   const t=Math.max(0,(now-t0)/1000),region=names[cur],sec=now/1000,map=isMap();
   if(rec&&rec.intro){
     intro(t);if(t>INTRO){rec.intro=false;t0=now;seen=-1}
-    requestAnimationFrame(frame);return;
+    return;
   }
   backdrop(sec);
   if(map){
@@ -158,8 +158,9 @@ function frame(now){
     else cur=(cur+1)%names.length;
     $('reg').value=cur;t0=now;
   }
-  requestAnimationFrame(frame);
 }
+let offline=false;
+function live(now){if(!offline)frame(now);requestAnimationFrame(live)}
 // yangi yil bezagi
 const logo=new Image();logo.src='logo.png'; // shu papkaga logo.png qo‘ying
 function backdrop(t){
@@ -215,6 +216,63 @@ const bad=new Set(); // ishlamagan formatlar
 // avval yuqori sifatli MP4 (H.264), bo‘lmasa keyingisi
 const TYPES=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1.4d0028','video/mp4;codecs=avc1.42e028','video/mp4','video/webm'];
 function lock(v){for(const id of ['one','all','reg','day','mode'])$(id).disabled=v}
+const totalSec=(all,map)=>(all?names:[names[cur]]).reduce((a,n)=>a+dur(n,map),INTRO);
+function finish(file,name){
+  if($('dl').href)URL.revokeObjectURL($('dl').href);
+  $('dl').href=URL.createObjectURL(file);$('dl').download=name;
+  $('share').hidden=!navigator.canShare?.({files:[file]});
+  $('share').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+  $('out').hidden=false;msg('100% · Video tayyor. Yuqoridagi tugma orqali saqlang.');
+}
+const fileName=(all,map,ext)=>`tumanlar_${map?'xarita':'info'}_${all?'hammasi':'viloyat'}_${$('day').value}.${ext}`;
+// tez usul: kadrlar real vaqtni kutmasdan MP4 ga yoziladi
+async function fastConfig(){
+  if(!window.VideoEncoder||!window.Mp4Muxer)return null;
+  for(const codec of ['avc1.640028','avc1.4d0028','avc1.42e028']){
+    const cfg={codec,width:1080,height:1350,bitrate:8e6,framerate:30};
+    try{if((await VideoEncoder.isConfigSupported(cfg)).supported)return cfg}catch(e){}
+  }
+  return null;
+}
+async function fast(all,cfg){
+  const map=$('mode').value==='map';
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:1080,height:1350},fastStart:'in-memory'});
+  let failed=null,done=false,i=0;
+  const enc=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:e=>failed=e});
+  enc.configure(cfg);
+  if(all)cur=0;
+  offline=true;cam=null;seen=-1;t0=0;
+  rec={all,map,intro:true,r:{stop(){done=true}}};
+  const total=totalSec(all,map)*30;
+  try{
+    while(!done){
+      frame(i*1000/30);
+      const f=new VideoFrame(c,{timestamp:Math.round(i*1e6/30),duration:33333});
+      enc.encode(f,{keyFrame:i%60===0});f.close();i++;
+      if(i%6===0){
+        msg(`Video tayyorlanmoqda: ${Math.min(99,Math.floor(i/total*100))}%`);
+        do{await new Promise(res=>setTimeout(res))}while(enc.encodeQueueSize>8&&!failed);
+      }
+      if(failed)throw failed;
+    }
+    await enc.flush();muxer.finalize();
+    const name=fileName(all,map,'mp4');
+    finish(new File([muxer.target.buffer],name,{type:'video/mp4'}),name);
+  }finally{
+    if(enc.state!=='closed')enc.close();
+    offline=false;rec=null;t0=performance.now();seen=-1;$('reg').value=cur;
+  }
+}
+let busy=false,noFast=false;
+async function make(all){
+  if(rec||busy)return;
+  if(typeof geo==='undefined'||!geo){msg('Ma’lumot hali yuklanmagan.');return}
+  busy=true;lock(true);$('out').hidden=true;
+  const cfg=noFast?null:await fastConfig();
+  if(!cfg){busy=false;lock(false);record(all);return}
+  try{await fast(all,cfg)}catch(e){noFast=true;msg('Tez usul ishlamadi. Tugmani yana bir marta bosing.')}
+  busy=false;lock(false);
+}
 function record(all){
   if(rec)return;
   if(typeof geo==='undefined'||!geo){msg('Ma’lumot hali yuklanmagan.');return}
@@ -225,22 +283,23 @@ function record(all){
   catch(e){bad.add(type);return record(all)}
   if(all)cur=0;
   $('out').hidden=true;lock(true);
-  const map=$('mode').value==='map',total=(all?names:[names[cur]]).reduce((s,n)=>s+dur(n,map),INTRO);
+  const map=$('mode').value==='map',total=totalSec(all,map);
   seen=-1;
-  let left=Math.ceil(total);
-  const tick=()=>msg(`Video yozilyapti: taxminan ${Math.max(0,left--)} soniya qoldi. Sahifani yopmang, ekran o‘chmasin.`);
-  tick();const timer=setInterval(tick,1000);
+  let passed=0,last=performance.now();
+  const timer=setInterval(()=>{
+    const now=performance.now();if(!document.hidden)passed+=(now-last)/1000;last=now;
+    msg(`Video yozilyapti: ${Math.min(99,Math.floor(passed/total*100))}%. Sahifani yopmang.`);
+  },500);
+  document.onvisibilitychange=()=>{ // sahifa yashirinsa, yozuv to‘xtab turadi
+    if(!rec||r.state==='inactive')return;
+    if(document.hidden){r.pause();rec.hid=performance.now()}else{r.resume();t0+=performance.now()-rec.hid}
+  };
   r.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
   r.onstop=()=>{
     clearInterval(timer);lock(false);rec=null;
     if(parts.reduce((n,b)=>n+b.size,0)<20000){bad.add(type);msg('Bu formatda video yozilmadi. Tugmani yana bir bor bosing, boshqa format sinab ko‘riladi.');return}
-    const name=`tumanlar_${map?'xarita':'info'}_${all?'hammasi':'viloyat'}_${$('day').value}.${type.includes('mp4')?'mp4':'webm'}`;
-    const file=new File(parts,name,{type});
-    if($('dl').href)URL.revokeObjectURL($('dl').href);
-    $('dl').href=URL.createObjectURL(file);$('dl').download=name;
-    $('share').hidden=!navigator.canShare?.({files:[file]});
-    $('share').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
-    $('out').hidden=false;msg('Video tayyor. Yuqoridagi tugma orqali saqlang.');
+    const name=fileName(all,map,type.includes('mp4')?'mp4':'webm');
+    finish(new File(parts,name,{type}),name);
   };
   r.onerror=e=>{bad.add(type);msg('Yozishda xato: '+(e.error?.name||''));if(r.state!=='inactive')r.stop()};
   try{r.start(1000)}catch(e){clearInterval(timer);lock(false);bad.add(type);msg('Yozish boshlanmadi. Tugmani yana bosing.');return}
@@ -251,7 +310,7 @@ Promise.all(['districts.json','districts_fc.json'].map(u=>fetch(u,{cache:'no-sto
   geo=g;data=d;names=[...new Set(d.d.map(r=>r.region))];
   $('reg').innerHTML=names.map((n,i)=>`<option value="${i}">${latin(n)}</option>`).join('');
   $('reg').onchange=e=>{cur=+e.target.value;t0=performance.now()};
-  $('day').onchange=replan;$('mode').onchange=()=>{t0=performance.now();seen=-1};$('one').onclick=()=>record(false);$('all').onclick=()=>record(true);
-  replan();requestAnimationFrame(frame);
+  $('day').onchange=replan;$('mode').onchange=()=>{t0=performance.now();seen=-1};$('one').onclick=()=>make(false);$('all').onclick=()=>make(true);
+  replan();requestAnimationFrame(live);
 }).catch(()=>{text('Ma’lumot hali tayyor emas',540,650,40)});
 </script></body></html>
