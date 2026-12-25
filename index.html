@@ -9,6 +9,7 @@ canvas{width:100%;border-radius:12px}div{display:flex;gap:6px;margin:8px 0}selec
 <div><button id="one">⬇ Viloyat videosi</button><button id="all">⬇ Hammasi</button></div>
 <div id="out" hidden><button id="share">📤 Ulashish</button><a id="dl">💾 Videoni saqlash</a></div>
 <p id="msg"></p>
+<p style="opacity:.6">Versiya 4</p>
 </main><script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');
 let geo,data,names=[],cur=0,t0=performance.now(),rec=null,cam=null,from=null,seen=-1,plan={};
@@ -360,7 +361,14 @@ function record(all){
   rec={r,all,map,intro:true};t0=performance.now();
 }
 const replan=()=>{plan=names.map(layout);t0=performance.now()};
-Promise.all(['districts.json','districts_fc.json','regions.json'].map(u=>fetch(u,{cache:'no-store'}).then(r=>r.json()))).then(([g,d,rg])=>{
+const load=async u=>{
+  let r;
+  try{r=await fetch(u,{cache:'no-store'})}
+  catch(e){throw new Error(location.protocol==='file:'?`${u}: sahifa fayldan ochilgan, server orqali oching`:`${u}: tarmoq xatosi`)}
+  if(!r.ok)throw new Error(`${u}: topilmadi (HTTP ${r.status})`);
+  try{return await r.json()}catch(e){throw new Error(`${u}: JSON buzilgan`)}
+};
+Promise.all(['districts.json','districts_fc.json','regions.json'].map(load)).then(([g,d,rg])=>{
   regions=rg;geo=g;data=d;names=[...new Set(d.d.map(r=>r.region))];
   const lon=n=>{const a=d.d.filter(r=>r.region===n);return a.reduce((s,r)=>s+r.lon,0)/a.length};
   names.sort((a,b)=>lon(a)-lon(b)); // g‘arbdan sharqqa
@@ -368,5 +376,5 @@ Promise.all(['districts.json','districts_fc.json','regions.json'].map(u=>fetch(u
   $('reg').onchange=e=>{cur=+e.target.value;t0=performance.now()};
   $('day').onchange=replan;$('mode').onchange=()=>{t0=performance.now();seen=-1};$('one').onclick=()=>make(false);$('all').onclick=()=>make(true);
   replan();requestAnimationFrame(live);
-}).catch(()=>{text('Ma’lumot hali tayyor emas',540,650,40)});
+}).catch(e=>{console.error(e);x.fillStyle='#070d1c';x.fillRect(0,0,1080,1350);text('Ma’lumot o‘qilmadi',540,650,40);msg(e.message)});
 </script></body></html>
