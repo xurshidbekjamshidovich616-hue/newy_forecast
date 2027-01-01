@@ -307,3 +307,17 @@ run_date,city,day,tmax,tmin,precip_prob,precip_mm,snow_prob,snow_cm,cloud,models
 2026-12-31,Андижон,2027-01-01,8,-2,0,0.0,0,0.0,53,ecmwf_ifs025+gfs_seamless+icon_seamless
 2026-12-31,Фарғона,2026-12-31,6,-2,0,0.0,1,0.0,66,ecmwf_ifs025+gfs_seamless+icon_seamless
 2026-12-31,Фарғона,2027-01-01,7,-2,0,0.0,0,0.0,54,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Тошкент,2027-01-01,11,2,0,0.0,0,0.0,72,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Нукус,2027-01-01,-1,-6,15,0.1,1,0.0,89,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Урганч,2027-01-01,3,-2,42,0.8,0,0.0,93,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Бухоро,2027-01-01,12,5,6,0.1,0,0.0,95,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Навоий,2027-01-01,13,5,8,0.0,0,0.0,92,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Самарқанд,2027-01-01,14,2,1,0.0,0,0.0,84,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Қарши,2027-01-01,13,6,3,0.0,0,0.0,93,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Термиз,2027-01-01,15,5,0,0.0,0,0.0,58,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Жиззах,2027-01-01,12,4,0,0.0,0,0.0,79,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Гулистон,2027-01-01,12,4,0,0.0,0,0.0,72,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Нурафшон,2027-01-01,12,1,0,0.0,0,0.0,72,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Наманган,2027-01-01,8,-1,0,0.0,0,0.0,51,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Андижон,2027-01-01,8,-2,0,0.0,0,0.0,54,ecmwf_ifs025+gfs_seamless+icon_seamless
+2027-01-01,Фарғона,2027-01-01,7,-2,0,0.0,0,0.0,55,ecmwf_ifs025+gfs_seamless+icon_seamless
